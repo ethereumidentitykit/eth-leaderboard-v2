@@ -128,16 +128,29 @@ export default function Home({ frensMeta, fallback }: HomeProps) {
 }
 
 export async function getStaticProps() {
-  const frensData = await fetchInitialData({});
-  const frensMeta = await fetchInitialMetadata();
+  try {
+    const frensData = await fetchInitialData({});
+    const frensMeta = await fetchInitialMetadata();
 
-  return {
-    props: {
-      frensMeta,
-      fallback: {
-        '/api/frens?': frensData,
+    return {
+      props: {
+        frensMeta,
+        fallback: {
+          '/api/frens?': frensData,
+        },
       },
-    },
-    revalidate: 300,
-  };
+      revalidate: 300,
+    };
+  } catch (err) {
+    console.warn('getStaticProps failed (DB unavailable during build?):', err);
+    return {
+      props: {
+        frensMeta: { top10: 0, top100: 0, top500: 0, countAll: 0 },
+        fallback: {
+          '/api/frens?': { frens: [], count: 0 },
+        },
+      },
+      revalidate: 10,
+    };
+  }
 }

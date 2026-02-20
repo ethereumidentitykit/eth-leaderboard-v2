@@ -278,106 +278,117 @@ const FollowerBarGraph = ({ data }: { data: FollowerDistributionBar }) => (
 );
 
 export async function getStaticProps() {
-  const db = await getDb();
-  const entries: EthCount[] = await db['eth_count'].find();
+  try {
+    const db = await getDb();
+    const entries: EthCount[] = await db['eth_count'].find();
 
-  // only count every 14th entry
-  const entriesSpaced = entries.filter((_, i) => i % 14 === 0);
+    // only count every 14th entry
+    const entriesSpaced = entries.filter((_, i) => i % 14 === 0);
 
-  const lineData: LineData = [
-    {
-      id: '.eth Profiles',
+    const lineData: LineData = [
+      {
+        id: '.eth Profiles',
+        color: 'var(--text-color-accent)',
+        data: entriesSpaced.map((entry) => ({
+          x: new Intl.DateTimeFormat('en-US', {
+            month: 'numeric',
+            day: 'numeric',
+          }).format(entry.date),
+          y: entry.count,
+        })),
+      },
+    ];
+
+    const newYork = await db['eth'].count({
+      or: [
+        { 'location ilike': 'ny' },
+        { 'location ilike': '%nyc%' },
+        { 'location ilike': '%, ny%' },
+        { 'location ilike': '%new york%' },
+        { 'location ilike': '%brooklyn%' },
+      ],
+    });
+
+    const california = await db['eth'].count({
+      or: [
+        { 'location ilike': 'ca' },
+        { 'location ilike': '%, ca%' },
+        { 'location ilike': '%california%' },
+        { 'location ilike': '%los angeles%' },
+        { 'location ilike': '%san francisco%' },
+        { 'location ilike': '%bay area%' },
+        { 'location ilike': '%san diego%' },
+      ],
+    });
+
+    const texas = await db['eth'].count({
+      or: [
+        { 'location ilike': 'tx' },
+        { 'location ilike': '%, tx%' },
+        { 'location ilike': '%texas%' },
+        { 'location ilike': '%austin%' },
+        { 'location ilike': '%dallas%' },
+      ],
+    });
+
+    const barData: BarData = [
+      {
+        region: 'New York',
+        count: newYork,
+        color: 'var(--text-color-accent)',
+      },
+      {
+        region: 'California',
+        count: california,
+        color: 'var(--text-color-accent)',
+      },
+      {
+        region: 'Texas',
+        count: texas,
+        color: 'var(--text-color-accent)',
+      },
+    ];
+
+    const followerDistributionRaw = await db.query(`
+      SELECT 
+        CASE
+          WHEN followers BETWEEN 0 AND 9 THEN '0-9'
+          WHEN followers BETWEEN 10 AND 99 THEN '10-99'
+          WHEN followers BETWEEN 100 AND 999 THEN '100-999'
+          ELSE '1000+'
+        END as "Followers",
+        COUNT(*) as "count"
+      FROM "eth"
+      GROUP BY "Followers"
+    `);
+
+    const followerDistribution = followerDistributionRaw.map((entry: any) => ({
       color: 'var(--text-color-accent)',
-      data: entriesSpaced.map((entry) => ({
-        x: new Intl.DateTimeFormat('en-US', {
-          month: 'numeric',
-          day: 'numeric',
-        }).format(entry.date),
-        y: entry.count,
-      })),
-    },
-  ];
+      count: parseInt(entry.count),
+      group: entry.Followers,
+    }));
 
-  const newYork = await db['eth'].count({
-    or: [
-      { 'location ilike': 'ny' },
-      { 'location ilike': '%nyc%' },
-      { 'location ilike': '%, ny%' },
-      { 'location ilike': '%new york%' },
-      { 'location ilike': '%brooklyn%' },
-    ],
-  });
+    const frensMeta = await fetchInitialMetadata();
 
-  const california = await db['eth'].count({
-    or: [
-      { 'location ilike': 'ca' },
-      { 'location ilike': '%, ca%' },
-      { 'location ilike': '%california%' },
-      { 'location ilike': '%los angeles%' },
-      { 'location ilike': '%san francisco%' },
-      { 'location ilike': '%bay area%' },
-      { 'location ilike': '%san diego%' },
-    ],
-  });
-
-  const texas = await db['eth'].count({
-    or: [
-      { 'location ilike': 'tx' },
-      { 'location ilike': '%, tx%' },
-      { 'location ilike': '%texas%' },
-      { 'location ilike': '%austin%' },
-      { 'location ilike': '%dallas%' },
-    ],
-  });
-
-  const barData: BarData = [
-    {
-      region: 'New York',
-      count: newYork,
-      color: 'var(--text-color-accent)',
-    },
-    {
-      region: 'California',
-      count: california,
-      color: 'var(--text-color-accent)',
-    },
-    {
-      region: 'Texas',
-      count: texas,
-      color: 'var(--text-color-accent)',
-    },
-  ];
-
-  const followerDistributionRaw = await db.query(`
-    SELECT 
-      CASE
-        WHEN followers BETWEEN 0 AND 9 THEN '0-9'
-        WHEN followers BETWEEN 10 AND 99 THEN '10-99'
-        WHEN followers BETWEEN 100 AND 999 THEN '100-999'
-        ELSE '1000+'
-      END as "Followers",
-      COUNT(*) as "count"
-    FROM "eth"
-    GROUP BY "Followers"
-  `);
-
-  // followerDistribution is formatted as [{ Followers: '0-9', count: '123' }, ...]
-  // we want to convert it to [{ group: '0-9', count: 123 }, ...]
-  const followerDistribution = followerDistributionRaw.map((entry: any) => ({
-    color: 'var(--text-color-accent)',
-    count: parseInt(entry.count),
-    group: entry.Followers,
-  }));
-
-  const frensMeta = await fetchInitialMetadata();
-
-  return {
-    props: {
-      barData,
-      followerDistribution,
-      frensMeta,
-      lineData,
-    },
-    revalidate: 60 * 60, // 1 hour
-  };
+    return {
+      props: {
+        barData,
+        followerDistribution,
+        frensMeta,
+        lineData,
+      },
+      revalidate: 60 * 60, // 1 hour
+    };
+  } catch (err) {
+    console.warn('getStaticProps failed (DB unavailable during build?):', err);
+    return {
+      props: {
+        barData: [],
+        followerDistribution: [],
+        frensMeta: { top10: 0, top100: 0, top500: 0, countAll: 0 },
+        lineData: [],
+      },
+      revalidate: 10,
+    };
+  }
 }
