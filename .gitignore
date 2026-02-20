@@ -24,7 +24,11 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # local env files
+.env
 .env*.local
+
+# test results
+test-api/results/
 
 # vercel
 .vercel

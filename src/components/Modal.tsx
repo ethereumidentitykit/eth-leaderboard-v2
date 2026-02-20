@@ -2,7 +2,6 @@ import useSWR from 'swr';
 
 import Avatar from './Avatar';
 import ModalStyles from './../styles/Modal.module.css';
-import NftGrid from './NftGrid';
 import { Fren } from '../types';
 
 interface ModalProps {
@@ -107,9 +106,6 @@ export default function Modal({ setIsOpen, fren }: ModalProps) {
               ) : null}
             </>
           )}
-          <NftGrid
-            address={data ? (data.address ? data.address : null) : 'loading'}
-          />
         </div>
       </div>
 

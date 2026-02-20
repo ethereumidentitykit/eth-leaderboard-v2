@@ -111,15 +111,9 @@ export const fetchInitialMetadata = async () => {
     );
     return [countAllReq, top1000Req];
   });
-  const top500 = top1000[999].followers;
-  const top100 = top1000[99].followers;
-  const top10 = top1000[9].followers;
-  const response = {
-    top10,
-    top100,
-    top500,
-    countAll,
-  };
+  const top500 = top1000.length > 999 ? top1000[999].followers : top1000[top1000.length - 1]?.followers ?? 0;
+  const top100 = top1000.length > 99 ? top1000[99].followers : top1000[top1000.length - 1]?.followers ?? 0;
+  const top10 = top1000.length > 9 ? top1000[9].followers : top1000[top1000.length - 1]?.followers ?? 0;
 
-  return response;
+  return { top10, top100, top500, countAll };
 };

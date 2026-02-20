@@ -7,13 +7,7 @@ export default async function getDb() {
     return db;
   }
 
-  return massive({
-    host: process.env.PGHOST,
-    port: Number(process.env.PGPORT),
-    database: process.env.PGDATABASE,
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
-  }).then((instance) => {
+  return massive(process.env.DATABASE_URL as string).then((instance) => {
     db = instance;
     return Promise.resolve(db);
   });
