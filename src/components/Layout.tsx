@@ -17,23 +17,19 @@ export default function Layout({
   footer = true,
 }: LayoutProps) {
   const [reachedFooter, setReachedFooter] = useState(false);
-  const bodyRef = useRef() as React.MutableRefObject<HTMLDivElement>;
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useScrollPosition(
     () => {
-      if (
-        window.innerHeight >= bodyRef.current.getBoundingClientRect().bottom &&
-        !reachedFooter
-      )
+      if (!bodyRef.current) return;
+      const bottom = bodyRef.current.getBoundingClientRect().bottom;
+      if (window.innerHeight >= bottom && !reachedFooter)
         setReachedFooter(true);
-      if (
-        window.innerHeight < bodyRef.current.getBoundingClientRect().bottom &&
-        reachedFooter
-      )
+      if (window.innerHeight < bottom && reachedFooter)
         setReachedFooter(false);
     },
     [reachedFooter],
-    bodyRef
+    bodyRef as any
   );
 
   return (
