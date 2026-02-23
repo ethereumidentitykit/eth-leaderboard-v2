@@ -3,6 +3,8 @@ import massive, { Database } from 'massive';
 let db: Database;
 let initialized = false;
 
+const CURRENT_VIEW_VERSION = 3;
+
 async function ensureSchema(instance: Database) {
   if (initialized) return;
 
@@ -21,6 +23,9 @@ async function ensureSchema(instance: Database) {
       CONSTRAINT "Profile_pkey" PRIMARY KEY (id)
     );
 
+    ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS last_verified timestamp;
+    ALTER TABLE "Profile" ADD COLUMN IF NOT EXISTS eth_current boolean DEFAULT true;
+
     CREATE TABLE IF NOT EXISTS eth_count (
       date timestamp(3) without time zone DEFAULT now() NOT NULL,
       count integer NOT NULL,
@@ -33,41 +38,87 @@ async function ensureSchema(instance: Database) {
       date timestamp without time zone DEFAULT now() NOT NULL,
       CONSTRAINT eth_tweet_pkey PRIMARY KEY (id)
     );
+
+    CREATE TABLE IF NOT EXISTS x_api_usage (
+      id serial PRIMARY KEY,
+      endpoint text NOT NULL,
+      resource_count integer NOT NULL,
+      estimated_cost numeric(10,4) NOT NULL,
+      called_at timestamp DEFAULT now() NOT NULL,
+      metadata jsonb
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_settings (
+      key text PRIMARY KEY,
+      value text NOT NULL,
+      updated_at timestamp DEFAULT now() NOT NULL
+    );
+
+    INSERT INTO admin_settings (key, value) VALUES
+      ('daily_budget', '10.00'),
+      ('monthly_budget', '150.00')
+    ON CONFLICT (key) DO NOTHING;
   `);
 
-  const viewExists = await instance.query(`
-    SELECT 1 FROM pg_matviews WHERE matviewname = 'eth' LIMIT 1
-  `);
-
-  if (viewExists.length === 0) {
-    await instance.query(`
-      CREATE MATERIALIZED VIEW eth AS
-      SELECT
-        "Profile".id,
-        "Profile".name,
-        regexp_replace(lower("Profile".name), '^((?![^\\s(｜|]+(.eth)).)*', '') AS ens,
-        "Profile".handle,
-        "Profile".location,
-        "Profile".description,
-        "Profile".followers,
-        "Profile".verified,
-        "Profile".avatar,
-        "Profile".added,
-        "Profile".updated,
-        rank() OVER (ORDER BY "Profile".followers DESC) AS rank
-      FROM "Profile"
-      WHERE lower("Profile".name) LIKE '%.eth%'
-      WITH NO DATA
-    `);
-    await instance.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS eth_id_idx ON eth (id)
-    `);
-  }
+  await ensureEthView(instance);
 
   initialized = true;
 
-  // Reload massive's table/view registry so it picks up newly created objects
   await instance.reload();
+}
+
+async function ensureEthView(instance: Database) {
+  const versionRow = await instance.query(
+    `SELECT value FROM admin_settings WHERE key = 'eth_view_version'`
+  );
+  const currentVersion = versionRow.length > 0 ? parseInt(versionRow[0].value) : 0;
+
+  if (currentVersion >= CURRENT_VIEW_VERSION) return;
+
+  const viewExists = await instance.query(
+    `SELECT 1 FROM pg_matviews WHERE matviewname = 'eth' LIMIT 1`
+  );
+  if (viewExists.length > 0) {
+    await instance.query(`DROP MATERIALIZED VIEW eth`);
+  }
+
+  await instance.query(`
+    CREATE MATERIALIZED VIEW eth AS
+    SELECT
+      p.id,
+      p.name,
+      COALESCE(
+        substring(lower(p.name) from '([^\\s(｜|]+\\.eth)'),
+        substring(lower(p.description) from '([^\\s(｜|]+\\.eth)'),
+        substring(lower(p.location) from '([^\\s(｜|]+\\.eth)')
+      ) AS ens,
+      p.handle,
+      p.location,
+      p.description,
+      p.followers,
+      p.verified,
+      p.avatar,
+      p.added,
+      p.updated,
+      rank() OVER (ORDER BY p.followers DESC) AS rank
+    FROM "Profile" p
+    WHERE p.eth_current = true
+      AND (
+        lower(p.name) LIKE '%.eth%'
+        OR lower(p.description) LIKE '%.eth%'
+        OR lower(p.location) LIKE '%.eth%'
+      )
+    WITH NO DATA
+  `);
+
+  await instance.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS eth_id_idx ON eth (id)`
+  );
+
+  await instance.query(`
+    INSERT INTO admin_settings (key, value) VALUES ('eth_view_version', $1)
+    ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()
+  `, [CURRENT_VIEW_VERSION.toString()]);
 }
 
 export default async function getDb() {
