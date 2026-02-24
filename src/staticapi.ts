@@ -101,7 +101,7 @@ export const fetchInitialData = async ({
       updated: x.updated ? x.updated.toISOString() : null,
       added: (x as any).added ? (x as any).added.toISOString() : null,
       pfp: x.avatar,
-      ranking: i + 1 + cappedSkip,
+      ranking: Number((x as any).rank) || (i + 1 + cappedSkip),
     }));
 
   return { frens, count: frensCount };

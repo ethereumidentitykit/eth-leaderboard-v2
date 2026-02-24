@@ -6,8 +6,12 @@ import { SiweSessionData, sessionOptions } from '../../lib/siwe';
 import { trackedLookupByUsername, profileToDbRow, profileHasEth } from '../../lib/xapi';
 import getDb from '../../db';
 
-const MAX_PER_DAY = 5;
+const MAX_PER_DAY = 10;
 const HANDLE_CACHE_HOURS = 1;
+
+const ADMIN_WALLETS = new Set(
+  (process.env.ADMIN_WALLETS || '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean)
+);
 
 const publicClient = createPublicClient({ chain: mainnet, transport: http() });
 
@@ -32,28 +36,31 @@ export default async function handler(
     return res.status(400).json({ error: 'Invalid Twitter handle' });
   }
 
-  // ETH balance check — wallet must hold non-zero ETH
-  const balance = await publicClient.getBalance({ address: session.address });
-  if (balance === 0n) {
-    return res.status(403).json({
-      error: 'Your wallet must hold ETH to submit profiles',
-    });
-  }
-
   const db = await getDb();
   const wallet = session.address.toLowerCase();
+  const isAdmin = ADMIN_WALLETS.has(wallet);
 
-  // Atomic rate limit — prevents TOCTOU race condition
+  if (!isAdmin) {
+    // ETH balance check — wallet must hold non-zero ETH
+    const balance = await publicClient.getBalance({ address: session.address });
+    if (balance === 0n) {
+      return res.status(403).json({
+        error: 'Your wallet must hold ETH to submit profiles',
+      });
+    }
+  }
+
+  // Atomic rate limit — prevents TOCTOU race condition (skipped for admins)
   const inserted = await db.query(
     `INSERT INTO submissions (wallet_address, handle_submitted, result)
      SELECT $1, $2, 'pending'
-     WHERE (
+     WHERE $4 OR (
        SELECT count(*) FROM submissions
        WHERE wallet_address = $1
          AND created_at > NOW() - INTERVAL '24 hours'
      ) < $3
      RETURNING id`,
-    [wallet, cleanHandle, MAX_PER_DAY]
+    [wallet, cleanHandle, MAX_PER_DAY, isAdmin]
   );
 
   if (inserted.length === 0) {
@@ -167,11 +174,13 @@ export default async function handler(
     if (rankRow.length > 0) position = Number(rankRow[0].rank);
   } catch {}
 
-  const posStr = position ? ` at #${position.toLocaleString('en')}` : '';
+  const inTop1k = position !== null && position <= 1000;
 
   return res.json({
-    status: 'added',
-    message: `@${cleanHandle} added to the leaderboard${posStr}!`,
+    status: inTop1k ? 'added' : 'added_outside',
+    message: inTop1k
+      ? `@${cleanHandle} added to the leaderboard at #${position!.toLocaleString('en')}!`
+      : `@${cleanHandle} was added but didn't reach the top 1,000`,
     name: row.name,
     followers: row.followers,
     position,

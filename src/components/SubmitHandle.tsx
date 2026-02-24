@@ -48,7 +48,7 @@ export default function SubmitHandle() {
         setResult({ status: 'error', message: data.error || 'Something went wrong' });
       } else {
         setResult(data);
-        if (data.status === 'added') setHandle('');
+        if (data.status === 'added' || data.status === 'added_outside') setHandle('');
       }
       setTimeout(() => setResult(null), 6000);
     } catch {
