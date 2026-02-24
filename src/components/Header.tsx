@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ConnectButton } from '@rainbow-me/rainbowkit';
 
 import { Metadata } from '../types';
 import { nFormatter } from '../utils/format';
@@ -16,6 +17,9 @@ export default function Header({
 }: HeaderProps) {
   return (
     <div className={headerStyles.hero}>
+      <div className={headerStyles.walletRow}>
+        <ConnectButton showBalance={false} chainStatus="none" />
+      </div>
       <div className={headerStyles.heroTitle}>
         <h1>
           <Link className={headerStyles.heroTitleLink} href="/">

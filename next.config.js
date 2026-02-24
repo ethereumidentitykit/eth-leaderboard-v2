@@ -15,6 +15,10 @@ module.exports = withPlausibleProxy()({
       test: /\.svg$/,
       use: ['@svgr/webpack'],
     });
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      '@react-native-async-storage/async-storage': false,
+    };
     return config;
   },
 });

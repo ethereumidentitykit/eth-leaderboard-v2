@@ -1,6 +1,4 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import Image from 'next/image';
-
 import { Fren } from '../types';
 import { useFrens } from '../api';
 import { usePrevious } from '../utils/hooks';
@@ -102,11 +100,12 @@ const FrensTablePage = ({
                   {fren.ens && !fren.ens.match(/^[a-z0-9.-]+(.eth)/g) ? (
                     // Don't show profile modal if the name has special characters
                     <div className={frensTableStyles.ensProfile}>
-                      <Image
+                      <Avatar
                         width={34}
                         height={34}
                         className={frensTableStyles.pfp}
                         src={'/img/av-default.png'}
+                        fallbackSrc="/img/av-default.png"
                         alt=""
                         loading={inx < 10 ? 'eager' : 'lazy'}
                       />
@@ -172,7 +171,7 @@ const FrensTablePage = ({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <Image
+                    <Avatar
                       width={34}
                       height={34}
                       className={frensTableStyles.pfp}
@@ -182,6 +181,7 @@ const FrensTablePage = ({
                           fren.handle +
                           '?fallback=false'
                       }
+                      fallbackSrc="/img/av-default.png"
                       alt=""
                     />
                     <span className={frensTableStyles.ensName}>

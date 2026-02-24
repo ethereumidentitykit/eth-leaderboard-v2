@@ -61,6 +61,14 @@ async function ensureSchema(instance: Database) {
       ('daily_budget', '10.00'),
       ('monthly_budget', '150.00')
     ON CONFLICT (key) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS submissions (
+      id serial PRIMARY KEY,
+      wallet_address text NOT NULL,
+      handle_submitted text NOT NULL,
+      result text NOT NULL,
+      created_at timestamp DEFAULT now() NOT NULL
+    );
   `);
 
   await ensureEthView(instance);
