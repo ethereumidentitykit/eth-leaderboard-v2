@@ -4,7 +4,7 @@ const globalForDb = globalThis as unknown as { __db?: Database; __dbInit?: boole
 let db: Database = globalForDb.__db as Database;
 let initialized = globalForDb.__dbInit || false;
 
-const CURRENT_VIEW_VERSION = 3;
+const CURRENT_VIEW_VERSION = 4;
 
 async function ensureSchema(instance: Database) {
   if (initialized) return;
@@ -116,11 +116,9 @@ async function ensureEthView(instance: Database) {
     `CREATE UNIQUE INDEX IF NOT EXISTS eth_id_idx ON eth (id)`
   );
 
-  try {
-    await instance.query(`REFRESH MATERIALIZED VIEW eth`);
-  } catch (err: any) {
-    console.warn(`[ensureSchema] Could not populate eth view: ${err.message}`);
-  }
+  console.log('[ensureSchema] Refreshing eth materialized view...');
+  await instance.query(`REFRESH MATERIALIZED VIEW eth`);
+  console.log('[ensureSchema] eth view populated successfully');
 
   await instance.query(`
     INSERT INTO admin_settings (key, value) VALUES ('eth_view_version', $1)
