@@ -5,6 +5,12 @@ import { usePrevious } from '../utils/hooks';
 import Avatar from './Avatar';
 import frensTableStyles from '../styles/FrensTable.module.css';
 
+const NEW_THRESHOLD_MS = 48 * 60 * 60 * 1000;
+function isNew(fren: Fren): boolean {
+  if (!fren.added) return false;
+  return Date.now() - new Date(fren.added).getTime() < NEW_THRESHOLD_MS;
+}
+
 interface FrensTableProps {
   searchInput: string;
   page: number;
@@ -112,6 +118,9 @@ const FrensTablePage = ({
                       <span className={frensTableStyles.ensName}>
                         {fren.ens}
                       </span>
+                      {isNew(fren) && (
+                        <span className={frensTableStyles.newTag}>New</span>
+                      )}
                     </div>
                   ) : (
                     <div
@@ -139,19 +148,9 @@ const FrensTablePage = ({
                       <span className={frensTableStyles.ensName}>
                         {fren.ens}
                       </span>
-                      <svg
-                        width="16"
-                        height="15"
-                        viewBox="0 0 16 15"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          opacity="0.3"
-                          d="M7.95739 14.7955L15.1165 7.63636L7.95739 0.477273L6.30966 2.1179L10.6349 6.43608H0.5V8.83665H10.6349L6.30966 13.1619L7.95739 14.7955Z"
-                          fill="var(--text-color)"
-                        />
-                      </svg>
+                      {isNew(fren) && (
+                        <span className={frensTableStyles.newTag}>New</span>
+                      )}
                     </div>
                   )}
                 </td>

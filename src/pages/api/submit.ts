@@ -75,12 +75,16 @@ export default async function handler(
   );
   const rem = Math.max(0, remaining[0].remaining);
 
-  // Already on the leaderboard?
+  // Already on the leaderboard? Allow re-check if stale (null or >30 days)
   const existing = await db.query(
-    `SELECT id, handle, eth_current FROM "Profile" WHERE lower(handle) = $1`,
+    `SELECT id, handle, eth_current, updated FROM "Profile" WHERE lower(handle) = $1`,
     [cleanHandle]
   );
-  if (existing.length > 0 && existing[0].eth_current) {
+  const isStale = existing.length > 0 && (
+    !existing[0].updated ||
+    Date.now() - new Date(existing[0].updated).getTime() > 30 * 24 * 60 * 60 * 1000
+  );
+  if (existing.length > 0 && existing[0].eth_current && !isStale) {
     await updateResult('already_exists');
     return res.json({
       status: 'already_exists',
@@ -154,11 +158,23 @@ export default async function handler(
     try { await db.query('REFRESH MATERIALIZED VIEW eth'); } catch {}
   }
 
+  let position: number | null = null;
+  try {
+    const rankRow = await db.query(
+      `SELECT rank FROM eth WHERE lower(handle) = $1 LIMIT 1`,
+      [cleanHandle]
+    );
+    if (rankRow.length > 0) position = Number(rankRow[0].rank);
+  } catch {}
+
+  const posStr = position ? ` at #${position.toLocaleString('en')}` : '';
+
   return res.json({
     status: 'added',
-    message: `@${cleanHandle} added to the leaderboard!`,
+    message: `@${cleanHandle} added to the leaderboard${posStr}!`,
     name: row.name,
     followers: row.followers,
+    position,
     remaining: rem,
   });
 }

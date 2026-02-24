@@ -7,6 +7,7 @@ export interface Fren {
   followers: number;
   verified: boolean;
   updated: Date;
+  added: string | null;
   pfp: string;
   ranking: number;
 }

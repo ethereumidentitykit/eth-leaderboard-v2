@@ -70,6 +70,8 @@ export const fetchInitialData = async ({
   if (verified !== undefined) criteria.verified = verified;
 
   const MAX_LEADERBOARD = 1000;
+  criteria['rank <='] = MAX_LEADERBOARD;
+
   const cappedSkip = Math.min(skip, MAX_LEADERBOARD - 1);
   const cappedCount = Math.min(count, MAX_LEADERBOARD - cappedSkip);
 
@@ -82,7 +84,7 @@ export const fetchInitialData = async ({
       offset: cappedSkip,
       limit: cappedCount,
     });
-    const allFrensCount = Math.min(parseInt(await tx.eth.count(criteria)), MAX_LEADERBOARD);
+    const allFrensCount = parseInt(await tx.eth.count(criteria));
     return [allFrensReq, allFrensCount];
   });
 
@@ -97,6 +99,7 @@ export const fetchInitialData = async ({
       followers: x.followers,
       verified: x.verified,
       updated: x.updated ? x.updated.toISOString() : null,
+      added: (x as any).added ? (x as any).added.toISOString() : null,
       pfp: x.avatar,
       ranking: i + 1 + cappedSkip,
     }));
