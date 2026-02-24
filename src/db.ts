@@ -116,6 +116,12 @@ async function ensureEthView(instance: Database) {
     `CREATE UNIQUE INDEX IF NOT EXISTS eth_id_idx ON eth (id)`
   );
 
+  try {
+    await instance.query(`REFRESH MATERIALIZED VIEW eth`);
+  } catch (err: any) {
+    console.warn(`[ensureSchema] Could not populate eth view: ${err.message}`);
+  }
+
   await instance.query(`
     INSERT INTO admin_settings (key, value) VALUES ('eth_view_version', $1)
     ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()
