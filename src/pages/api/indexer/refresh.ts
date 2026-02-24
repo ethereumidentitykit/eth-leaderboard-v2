@@ -16,19 +16,28 @@ export default async function handler(
   }
 
   const limit = parseInt(req.query.limit as string) || 0;
+  const forceAll = req.query.force === 'true';
   const startTime = Date.now();
   const db = await getDb();
 
-  let query = 'SELECT id FROM "Profile" ORDER BY followers DESC NULLS LAST';
   const params: any[] = [];
+  let paramIdx = 1;
+
+  let query = 'SELECT id FROM "Profile"';
+  if (!forceAll) {
+    query += ` WHERE last_verified IS NULL OR last_verified < NOW() - INTERVAL '24 hours'`;
+  }
+  query += ' ORDER BY followers DESC NULLS LAST';
   if (limit > 0) {
-    query += ' LIMIT $1';
+    query += ` LIMIT $${paramIdx}`;
     params.push(limit);
+    paramIdx++;
   }
 
   const allIds: { id: string }[] = await db.query(query, params);
   const ids = allIds.map((row) => row.id);
-  console.log(`[refresh] Starting refresh of ${ids.length} profiles`);
+  const skippedMsg = forceAll ? ' (force=true, including recently verified)' : '';
+  console.log(`[refresh] Starting refresh of ${ids.length} profiles${skippedMsg}`);
 
   let updated = 0;
   let markedInactive = 0;
@@ -148,6 +157,7 @@ export default async function handler(
     markedInactive,
     suspended,
     errors,
+    skipped_recent: forceAll ? 0 : 'auto',
     elapsed_seconds: parseFloat(elapsed),
     estimated_cost: `$${totalCost.toFixed(2)}`,
   };
