@@ -6,7 +6,7 @@ const globalForDb = globalThis as unknown as {
   __dbPromise?: Promise<Database>;
 };
 
-const CURRENT_VIEW_VERSION = 4;
+const CURRENT_VIEW_VERSION = 5;
 
 async function ensureSchema(instance: Database) {
   if (globalForDb.__dbInit) return;
@@ -90,6 +90,11 @@ async function ensureEthView(instance: Database) {
         substring(lower(p.description) from '([^\\s(｜|]+\\.eth)'),
         substring(lower(p.location) from '([^\\s(｜|]+\\.eth)')
       ) AS ens,
+      CASE
+        WHEN lower(p.name) LIKE '%.eth%' THEN 'name'
+        WHEN lower(p.description) LIKE '%.eth%' THEN 'bio'
+        WHEN lower(p.location) LIKE '%.eth%' THEN 'location'
+      END AS eth_source,
       p.handle,
       p.location,
       p.description,

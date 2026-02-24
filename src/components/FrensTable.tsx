@@ -89,6 +89,7 @@ const FrensTablePage = ({
             <tr>
               <th>Rank</th>
               <th>Name</th>
+              <th>Placement</th>
               <th>Twitter</th>
               <th>Followers</th>
             </tr>
@@ -109,7 +110,7 @@ const FrensTablePage = ({
                         alt=""
                         loading={inx < 10 ? 'eager' : 'lazy'}
                       />
-                      <span className={frensTableStyles.ensName}>
+                      <span className={`${frensTableStyles.ensName} ${fren.eth_source !== 'name' ? frensTableStyles.ensNameLight : ''}`}>
                         {fren.ens}
                       </span>
                     </div>
@@ -136,7 +137,7 @@ const FrensTablePage = ({
                         alt=""
                         loading={inx < 10 ? 'eager' : 'lazy'}
                       />
-                      <span className={frensTableStyles.ensName}>
+                      <span className={`${frensTableStyles.ensName} ${fren.eth_source !== 'name' ? frensTableStyles.ensNameLight : ''}`}>
                         {fren.ens}
                       </span>
                       <svg
@@ -154,6 +155,15 @@ const FrensTablePage = ({
                       </svg>
                     </div>
                   )}
+                </td>
+                <td>
+                  <span
+                    className={`${frensTableStyles.pill} ${
+                      frensTableStyles[`pill--${fren.eth_source}`]
+                    }`}
+                  >
+                    {fren.eth_source}
+                  </span>
                 </td>
                 <td>
                   <a

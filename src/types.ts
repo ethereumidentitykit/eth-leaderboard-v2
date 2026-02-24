@@ -2,6 +2,7 @@ export interface Fren {
   id: string;
   name: string;
   ens: string;
+  eth_source: 'name' | 'bio' | 'location';
   handle: string;
   followers: number;
   verified: boolean;

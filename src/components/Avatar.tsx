@@ -19,6 +19,7 @@ export default function Avatar({
     <Image
       alt={alt}
       src={imgSrc}
+      unoptimized
       onError={() => setImgSrc(fallbackSrc)}
       {...props}
     />

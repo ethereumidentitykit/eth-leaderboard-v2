@@ -86,6 +86,7 @@ export const fetchInitialData = async ({
     id: x.id,
     name: x.name,
     ens: x.ens.split('.eth')[0] + '.eth',
+    eth_source: (x as any).eth_source || 'name',
     handle: x.handle,
     followers: x.followers,
     verified: x.verified,

@@ -57,17 +57,17 @@
 
 .profiles tr > *:nth-child(2) {
   min-width: 15rem;
-  width: 38rem;
+  width: 8rem;
 }
 
 .profiles tr > *:nth-child(3) {
   min-width: 16rem;
-  width: 22rem;
+  width: 0rem;
 }
 
 .profiles tr > *:last-child {
-  min-width: 6.25rem;
-  padding-right: 1.5rem;
+  min-width: 0rem;
+  padding-right: 0rem;
 }
 
 .tableWrapper th {
@@ -171,6 +171,36 @@
 
 .ensName {
   margin-left: 10px;
+}
+
+.ensNameLight {
+  font-weight: 100;
+  opacity: 0.5;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pill--name {
+  background: rgba(134, 204, 130, 0.15);
+  color: #4da649;
+}
+
+.pill--bio {
+  background: rgba(114, 152, 248, 0.15);
+  color: #5d80d6;
+}
+
+.pill--location {
+  background: rgba(255, 255, 255, 0.08);
+  color: #888;
 }
 
 @media screen and (max-width: 64em) {

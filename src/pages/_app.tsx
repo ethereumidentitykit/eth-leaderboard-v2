@@ -2,12 +2,18 @@ import { AppProps } from 'next/app';
 import PlausibleProvider from 'next-plausible';
 import React from 'react';
 import Script from 'next/script';
+import { Inter } from 'next/font/google';
 
 import '../styles/global.css';
 
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+});
+
 function MyApp({ Component, pageProps }: AppProps) {
   return (
-    <>
+    <div className={inter.className}>
       <Script
         strategy="afterInteractive"
         src="https://www.googletagmanager.com/gtag/js?id=G-JFX7VQ8937"
@@ -30,7 +36,7 @@ function MyApp({ Component, pageProps }: AppProps) {
       <PlausibleProvider domain="ethleaderboard.xyz" trackOutboundLinks>
         <Component {...pageProps} />
       </PlausibleProvider>
-    </>
+    </div>
   );
 }
 
