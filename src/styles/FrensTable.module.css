@@ -173,9 +173,9 @@
   margin-left: 10px;
 }
 
-.ensNameLight {
+.profiles tr.rowLight > td {
   font-weight: 100;
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 .pill {
@@ -189,13 +189,13 @@
 }
 
 .pill--name {
-  background: rgba(134, 204, 130, 0.15);
-  color: #4da649;
+  background: rgba(114, 152, 248, 0.15);
+  color: #5d80d6;
 }
 
 .pill--bio {
-  background: rgba(114, 152, 248, 0.15);
-  color: #5d80d6;
+  background: rgba(255, 255, 255, 0.08);
+  color: #888;
 }
 
 .pill--location {

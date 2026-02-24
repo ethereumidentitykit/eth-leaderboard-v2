@@ -96,7 +96,7 @@ const FrensTablePage = ({
           </thead>
           <tbody>
             {frens.map((fren, inx) => (
-              <tr key={fren.id} data-verified={fren.verified}>
+              <tr key={fren.id} data-verified={fren.verified} className={fren.eth_source !== 'name' ? frensTableStyles.rowLight : ''}>
                 <td>{fren.ranking?.toLocaleString('en')}</td>
                 <td>
                   {fren.ens && !fren.ens.match(/^[a-z0-9.-]+(.eth)/g) ? (
@@ -110,7 +110,7 @@ const FrensTablePage = ({
                         alt=""
                         loading={inx < 10 ? 'eager' : 'lazy'}
                       />
-                      <span className={`${frensTableStyles.ensName} ${fren.eth_source !== 'name' ? frensTableStyles.ensNameLight : ''}`}>
+                      <span className={frensTableStyles.ensName}>
                         {fren.ens}
                       </span>
                     </div>
@@ -137,7 +137,7 @@ const FrensTablePage = ({
                         alt=""
                         loading={inx < 10 ? 'eager' : 'lazy'}
                       />
-                      <span className={`${frensTableStyles.ensName} ${fren.eth_source !== 'name' ? frensTableStyles.ensNameLight : ''}`}>
+                      <span className={frensTableStyles.ensName}>
                         {fren.ens}
                       </span>
                       <svg
