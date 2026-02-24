@@ -69,31 +69,37 @@ export const fetchInitialData = async ({
 
   if (verified !== undefined) criteria.verified = verified;
 
+  const MAX_LEADERBOARD = 1000;
+  const cappedSkip = Math.min(skip, MAX_LEADERBOARD - 1);
+  const cappedCount = Math.min(count, MAX_LEADERBOARD - cappedSkip);
+
   const [allFrens, frensCount] = await db.withConnection(async (tx) => {
     const allFrensReq = await tx.eth.find(criteria, {
       order: [
         { field: 'followers', direction: 'desc', nulls: 'last' },
         { field: 'handle' },
       ],
-      offset: skip,
-      limit: count,
+      offset: cappedSkip,
+      limit: cappedCount,
     });
-    const allFrensCount = parseInt(await tx.eth.count(criteria));
+    const allFrensCount = Math.min(parseInt(await tx.eth.count(criteria)), MAX_LEADERBOARD);
     return [allFrensReq, allFrensCount];
   });
 
-  const frens = allFrens.map((x: DatabaseFren, i: number) => ({
-    id: x.id,
-    name: x.name,
-    ens: x.ens.split('.eth')[0] + '.eth',
-    eth_source: (x as any).eth_source || 'name',
-    handle: x.handle,
-    followers: x.followers,
-    verified: x.verified,
-    updated: x.updated ? x.updated.toISOString() : null,
-    pfp: x.avatar,
-    ranking: i + 1 + skip,
-  }));
+  const frens = allFrens
+    .filter((x: DatabaseFren) => x.ens != null)
+    .map((x: DatabaseFren, i: number) => ({
+      id: x.id,
+      name: x.name,
+      ens: x.ens.split('.eth')[0] + '.eth',
+      eth_source: (x as any).eth_source || 'name',
+      handle: x.handle,
+      followers: x.followers,
+      verified: x.verified,
+      updated: x.updated ? x.updated.toISOString() : null,
+      pfp: x.avatar,
+      ranking: i + 1 + cappedSkip,
+    }));
 
   return { frens, count: frensCount };
 };
