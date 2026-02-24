@@ -6,7 +6,7 @@ const globalForDb = globalThis as unknown as {
   __dbPromise?: Promise<Database>;
 };
 
-const CURRENT_VIEW_VERSION = 6;
+const CURRENT_VIEW_VERSION = 7;
 
 async function ensureSchema(instance: Database) {
   if (globalForDb.__dbInit) return;
@@ -96,6 +96,9 @@ async function ensureEthView(instance: Database) {
         p.id,
         p.name,
         COALESCE(
+          substring(lower(p.name) from '([a-z0-9][a-z0-9.-]*\\.eth)'),
+          substring(lower(p.description) from '([a-z0-9][a-z0-9.-]*\\.eth)'),
+          substring(lower(p.location) from '([a-z0-9][a-z0-9.-]*\\.eth)'),
           substring(lower(p.name) from '([^\\s(｜|]+\\.eth)'),
           substring(lower(p.description) from '([^\\s(｜|]+\\.eth)'),
           substring(lower(p.location) from '([^\\s(｜|]+\\.eth)')
