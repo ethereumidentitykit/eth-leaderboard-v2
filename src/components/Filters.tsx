@@ -9,6 +9,7 @@ import { usePrevious } from '../utils/hooks';
 import filtersStyles from '../styles/Filters.module.css';
 import headerStyles from '../styles/Header.module.css';
 import PageButtons from './PageButtons';
+import SubmitHandle from './SubmitHandle';
 
 interface FiltersProps {
   page: number;
@@ -142,6 +143,8 @@ export default function Filters({
                 <CancelIcon />
               </button>
             </div>
+            <div className={filtersStyles.spacer}></div>
+            <SubmitHandle />
             <div className={filtersStyles.spacer}></div>
             <AnimatePresence>
               <motion.div

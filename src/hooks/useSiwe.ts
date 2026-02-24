@@ -107,9 +107,22 @@ export function useSiwe() {
   }, [checkSession]);
 
   const hasSeenWallet = useRef(false);
+  const hasAutoSignedIn = useRef(false);
+
   useEffect(() => {
     if (isConnected) hasSeenWallet.current = true;
   }, [isConnected]);
+
+  // Auto-trigger SIWE sign-in when wallet connects
+  useEffect(() => {
+    if (isConnected && !state.isSignedIn && !state.isLoading && !hasAutoSignedIn.current) {
+      hasAutoSignedIn.current = true;
+      signIn();
+    }
+    if (!isConnected) {
+      hasAutoSignedIn.current = false;
+    }
+  }, [isConnected, state.isSignedIn, state.isLoading, signIn]);
 
   useEffect(() => {
     if (!state.isSignedIn) return;

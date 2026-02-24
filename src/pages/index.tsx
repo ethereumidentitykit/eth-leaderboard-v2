@@ -11,7 +11,6 @@ import FrensTable from '../components/FrensTable';
 import Header from '../components/Header';
 import Layout from '../components/Layout';
 import Modal from '../components/Modal';
-import SubmitHandle from '../components/SubmitHandle';
 
 interface HomeProps {
   frensMeta: Metadata;
@@ -114,7 +113,6 @@ export default function Home({ frensMeta, fallback }: HomeProps) {
             initialQuery={initialQuery as unknown as any}
           />
         </Header>
-        <SubmitHandle />
         {modalIsOpen && (
           <Modal setIsOpen={setModalIsOpen} fren={selectedFren} />
         )}

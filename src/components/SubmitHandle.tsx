@@ -1,22 +1,35 @@
 import { useState } from 'react';
+import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { useSiwe } from '../hooks/useSiwe';
-import styles from '../styles/SubmitHandle.module.css';
+import filtersStyles from '../styles/Filters.module.css';
 
 export default function SubmitHandle() {
   const { isSignedIn, isWalletConnected, signIn, isLoading: siweLoading } = useSiwe();
+  const { openConnectModal } = useConnectModal();
   const [handle, setHandle] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ status: string; message: string; remaining?: number } | null>(null);
+  const [result, setResult] = useState<{
+    status: string;
+    message: string;
+    remaining?: number;
+  } | null>(null);
 
-  if (!isWalletConnected) return null;
-
-  if (!isSignedIn) {
+  if (!isWalletConnected || !isSignedIn) {
+    const handleClick = () => {
+      if (!isWalletConnected) {
+        openConnectModal?.();
+      } else {
+        signIn();
+      }
+    };
     return (
-      <div className={styles.wrapper}>
-        <button className={styles.signInBtn} onClick={signIn} disabled={siweLoading}>
-          {siweLoading ? 'Signing in...' : 'Sign in to submit handles'}
-        </button>
-      </div>
+      <button
+        className={filtersStyles.submitSignIn}
+        onClick={handleClick}
+        disabled={siweLoading}
+      >
+        {siweLoading ? 'Signing...' : 'Sign in to add new profiles'}
+      </button>
     );
   }
 
@@ -33,36 +46,47 @@ export default function SubmitHandle() {
       const data = await res.json();
       setResult(data);
       if (data.status === 'added') setHandle('');
+      setTimeout(() => setResult(null), 5000);
     } catch {
       setResult({ status: 'error', message: 'Something went wrong' });
+      setTimeout(() => setResult(null), 5000);
     }
     setLoading(false);
   };
 
   return (
-    <div className={styles.wrapper}>
-      <div className={styles.inputRow}>
-        <span className={styles.at}>@</span>
+    <div className={filtersStyles.submitWrapper}>
+      <div className={filtersStyles.submitPill}>
+        <span className={filtersStyles.submitAt}>@</span>
         <input
-          className={styles.input}
+          className={filtersStyles.submitInput}
           type="text"
-          placeholder="twitter handle"
+          placeholder="Submit handle..."
           value={handle}
           onChange={(e) => setHandle(e.target.value.replace(/^@/, ''))}
           onKeyDown={(e) => e.key === 'Enter' && submit()}
           maxLength={15}
           disabled={loading}
         />
-        <button className={styles.submitBtn} onClick={submit} disabled={loading || !handle.trim()}>
+        <button
+          className={filtersStyles.submitBtnAction}
+          onClick={submit}
+          disabled={loading || !handle.trim()}
+        >
           {loading ? 'Checking...' : 'Submit'}
         </button>
       </div>
       {result && (
-        <div className={`${styles.result} ${styles[`result--${result.status}`]}`}>
-          <span>{result.message}</span>
-          {result.remaining !== undefined && (
-            <span className={styles.remaining}>{result.remaining} submissions remaining today</span>
-          )}
+        <div
+          className={`${filtersStyles.submitResult} ${
+            result.status === 'added'
+              ? filtersStyles.submitResultSuccess
+              : result.status === 'error'
+              ? filtersStyles.submitResultError
+              : ''
+          }`}
+        >
+          {result.message}
         </div>
       )}
     </div>
