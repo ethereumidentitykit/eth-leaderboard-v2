@@ -1,13 +1,15 @@
 import massive, { Database } from 'massive';
 
-const globalForDb = globalThis as unknown as { __db?: Database; __dbInit?: boolean };
-let db: Database = globalForDb.__db as Database;
-let initialized = globalForDb.__dbInit || false;
+const globalForDb = globalThis as unknown as {
+  __db?: Database;
+  __dbInit?: boolean;
+  __dbPromise?: Promise<Database>;
+};
 
 const CURRENT_VIEW_VERSION = 4;
 
 async function ensureSchema(instance: Database) {
-  if (initialized) return;
+  if (globalForDb.__dbInit) return;
 
   await instance.query(`
     CREATE TABLE IF NOT EXISTS "Profile" (
@@ -63,7 +65,7 @@ async function ensureSchema(instance: Database) {
 
   await ensureEthView(instance);
 
-  initialized = true;
+  globalForDb.__dbInit = true;
 
   await instance.reload();
 }
@@ -76,15 +78,10 @@ async function ensureEthView(instance: Database) {
 
   if (currentVersion >= CURRENT_VIEW_VERSION) return;
 
-  const viewExists = await instance.query(
-    `SELECT 1 FROM pg_matviews WHERE matviewname = 'eth' LIMIT 1`
-  );
-  if (viewExists.length > 0) {
-    await instance.query(`DROP MATERIALIZED VIEW eth`);
-  }
+  await instance.query(`DROP MATERIALIZED VIEW IF EXISTS eth`);
 
   await instance.query(`
-    CREATE MATERIALIZED VIEW eth AS
+    CREATE MATERIALIZED VIEW IF NOT EXISTS eth AS
     SELECT
       p.id,
       p.name,
@@ -126,13 +123,17 @@ async function ensureEthView(instance: Database) {
   `, [CURRENT_VIEW_VERSION.toString()]);
 }
 
-export default async function getDb() {
-  if (db) return db;
+export default async function getDb(): Promise<Database> {
+  if (globalForDb.__db) return globalForDb.__db;
 
-  const instance = await massive(process.env.DATABASE_URL as string);
-  await ensureSchema(instance);
-  db = instance;
-  globalForDb.__db = instance;
-  globalForDb.__dbInit = initialized;
-  return db;
+  if (globalForDb.__dbPromise) return globalForDb.__dbPromise;
+
+  globalForDb.__dbPromise = (async () => {
+    const instance = await massive(process.env.DATABASE_URL as string);
+    await ensureSchema(instance);
+    globalForDb.__db = instance;
+    return instance;
+  })();
+
+  return globalForDb.__dbPromise;
 }
