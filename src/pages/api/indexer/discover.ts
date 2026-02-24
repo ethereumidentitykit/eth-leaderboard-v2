@@ -11,6 +11,9 @@ export default async function handler(
   res: NextApiResponse
 ) {
   if (!requireIndexerKey(req, res)) return;
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
 
   const maxPages = Math.min(
     Number(req.body?.maxPages) || MAX_PAGES,

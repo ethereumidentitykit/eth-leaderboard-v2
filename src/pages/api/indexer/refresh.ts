@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { requireIndexerKey } from '../../../lib/indexer-auth';
-import { lookupUsersByIds, profileToDbRow } from '../../../lib/xapi';
+import { trackedLookupByIds, profileToDbRow, profileHasEth } from '../../../lib/xapi';
 import getDb from '../../../db';
 
 const BATCH_SIZE = 100;
@@ -11,24 +11,51 @@ export default async function handler(
   res: NextApiResponse
 ) {
   if (!requireIndexerKey(req, res)) return;
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
 
+  const limit = parseInt(req.query.limit as string) || 0;
   const startTime = Date.now();
   const db = await getDb();
 
-  const allIds: { id: string }[] = await db.query(
-    'SELECT id FROM "Profile" ORDER BY followers DESC NULLS LAST'
-  );
+  let query = 'SELECT id FROM "Profile" ORDER BY followers DESC NULLS LAST';
+  const params: any[] = [];
+  if (limit > 0) {
+    query += ' LIMIT $1';
+    params.push(limit);
+  }
 
+  const allIds: { id: string }[] = await db.query(query, params);
   const ids = allIds.map((row) => row.id);
   console.log(`[refresh] Starting refresh of ${ids.length} profiles`);
 
   let updated = 0;
+  let markedInactive = 0;
+  let suspended = 0;
   let errors = 0;
-  let deleted = 0;
+  let totalCost = 0;
 
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
     const batch = ids.slice(i, i + BATCH_SIZE);
-    const result = await lookupUsersByIds(batch);
+    const result = await trackedLookupByIds(db, batch);
+
+    if (result.budgetBlocked) {
+      console.log(`[refresh] Budget limit reached: ${result.budgetReason}`);
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      return res.status(200).json({
+        stopped: 'budget_limit',
+        reason: result.budgetReason,
+        processed: i,
+        total: ids.length,
+        updated,
+        markedInactive,
+        suspended,
+        errors,
+        elapsed_seconds: parseFloat(elapsed),
+        estimated_cost: `$${totalCost.toFixed(2)}`,
+      });
+    }
 
     if (result.status !== 200) {
       console.error(`[refresh] API error batch ${i / BATCH_SIZE}:`, result.errors);
@@ -36,18 +63,24 @@ export default async function handler(
       continue;
     }
 
+    totalCost += result.cost;
     const profiles = result.data || [];
+    const returnedIds = new Set(profiles.map((p) => p.id));
+
     const suspendedIds = (result.errors || [])
-      .filter((e: any) => e.detail?.includes('suspended'))
+      .filter((e: any) => e.detail?.includes('suspended') || e.detail?.includes('Could not find'))
       .map((e: any) => e.value);
 
     for (const profile of profiles) {
       const row = profileToDbRow(profile);
+      const hasEth = profileHasEth(profile);
+
       try {
         await db.query(
           `UPDATE "Profile" SET
             name = $2, handle = $3, description = $4, location = $5,
-            followers = $6, verified = $7, avatar = $8, updated = $9
+            followers = $6, verified = $7, avatar = $8, updated = $9,
+            last_verified = NOW(), eth_current = $10
           WHERE id = $1`,
           [
             row.id,
@@ -59,30 +92,35 @@ export default async function handler(
             row.verified,
             row.avatar,
             row.updated,
+            hasEth,
           ]
         );
         updated++;
+        if (!hasEth) markedInactive++;
       } catch (err: any) {
         console.error(`[refresh] Update error ${row.id}: ${err.message}`);
         errors++;
       }
     }
 
-    if (suspendedIds.length > 0) {
-      try {
-        await db.query('DELETE FROM "Profile" WHERE id = ANY($1)', [
-          suspendedIds,
-        ]);
-        deleted += suspendedIds.length;
-        console.log(`[refresh] Deleted ${suspendedIds.length} suspended accounts`);
-      } catch (err: any) {
-        console.error(`[refresh] Delete error: ${err.message}`);
+    for (const susId of suspendedIds) {
+      if (!returnedIds.has(susId)) {
+        try {
+          await db.query(
+            `UPDATE "Profile" SET last_verified = NOW(), eth_current = false WHERE id = $1`,
+            [susId]
+          );
+          suspended++;
+        } catch (err: any) {
+          console.error(`[refresh] Suspended update error ${susId}: ${err.message}`);
+        }
       }
     }
 
     console.log(
       `[refresh] Batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(ids.length / BATCH_SIZE)} — ` +
-        `${profiles.length} updated | Rate limit: ${result.rateLimitRemaining}`
+        `${profiles.length} updated, ${suspendedIds.length} suspended | ` +
+        `Rate limit: ${result.rateLimitRemaining} | Cost so far: $${totalCost.toFixed(2)}`
     );
 
     if (i + BATCH_SIZE < ids.length) {
@@ -91,22 +129,27 @@ export default async function handler(
   }
 
   try {
-    await db.query('REFRESH MATERIALIZED VIEW eth');
+    await db.query('REFRESH MATERIALIZED VIEW CONCURRENTLY eth');
     console.log('[refresh] Materialized view refreshed');
-  } catch (err: any) {
-    console.error(`[refresh] View refresh error: ${err.message}`);
+  } catch {
+    try {
+      await db.query('REFRESH MATERIALIZED VIEW eth');
+      console.log('[refresh] Materialized view refreshed (non-concurrent)');
+    } catch (err: any) {
+      console.error(`[refresh] View refresh error: ${err.message}`);
+    }
   }
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-  const cost = ((updated + errors) * 0.01).toFixed(2);
 
   const summary = {
     total: ids.length,
     updated,
-    deleted,
+    markedInactive,
+    suspended,
     errors,
     elapsed_seconds: parseFloat(elapsed),
-    estimated_cost: `$${cost}`,
+    estimated_cost: `$${totalCost.toFixed(2)}`,
   };
 
   console.log(`[refresh] Done in ${elapsed}s:`, summary);

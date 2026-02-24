@@ -8,6 +8,9 @@ export default async function handler(
   res: NextApiResponse
 ) {
   if (!requireIndexerKey(req, res)) return;
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
 
   const handle = req.body?.handle;
   if (!handle || typeof handle !== 'string') {

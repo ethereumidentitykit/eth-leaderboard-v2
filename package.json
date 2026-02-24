@@ -1,6 +1,6 @@
 {
   "name": "eth-leaderboard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev --port ${PORT-3000}",
@@ -14,34 +14,32 @@
   "license": "ISC",
   "dependencies": {
     "@n8tb1t/use-scroll-position": "^2.0.3",
-    "@nivo/bar": "^0.80.0",
-    "@nivo/core": "^0.80.0",
-    "@nivo/line": "^0.80.0",
-
-    "@svgr/webpack": "^6.2.0",
-    "dotenv": "^16.0.3",
-    "framer-motion": "^8.4.3",
-    "massive": "^6.11.1",
-    "next": "^13.1.2",
-    "next-plausible": "^3.7.0",
-    "pg": "^8.8.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "sharp": "^0.31.3",
-    "swr": "^2.0.0",
-    "usehooks-ts": "^2.9.1",
-    "zod": "^3.20.2"
+    "@nivo/bar": "^0.99.0",
+    "@nivo/core": "^0.99.0",
+    "@nivo/line": "^0.99.0",
+    "@svgr/webpack": "^8.1.0",
+    "dotenv": "^16.4.7",
+    "framer-motion": "^12.34.3",
+    "massive": "^6.11.3",
+    "next": "^15.5.12",
+    "next-plausible": "^3.12.5",
+    "pg": "^8.18.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "sharp": "^0.33.5",
+    "swr": "^2.4.0",
+    "usehooks-ts": "^3.1.1",
+    "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@types/massive": "^5.4.4",
-    "@types/node": "^18.11.18",
-    "@types/react": "^18.0.26",
-    "@types/react-dom": "^18.0.10",
-    "eslint": "^8.32.0",
-    "eslint-config-next": "^13.1.2",
-    "eslint-config-prettier": "^8.6.0",
-    "prettier": "^2.8.3",
-
-    "typescript": "^4.9.4"
+    "@types/massive": "^5.4.7",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.5.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
   }
 }

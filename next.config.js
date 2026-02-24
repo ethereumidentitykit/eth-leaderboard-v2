@@ -2,11 +2,11 @@ const { withPlausibleProxy } = require('next-plausible');
 
 module.exports = withPlausibleProxy()({
   images: {
-    domains: [
-      'metadata.ens.domains',
-      'unavatar.io',
-      'pbs.twimg.com',
-      'abs.twimg.com',
+    remotePatterns: [
+      { hostname: 'metadata.ens.domains' },
+      { hostname: 'unavatar.io' },
+      { hostname: 'pbs.twimg.com' },
+      { hostname: 'abs.twimg.com' },
     ],
     minimumCacheTTL: 86400,
   },
@@ -15,7 +15,6 @@ module.exports = withPlausibleProxy()({
       test: /\.svg$/,
       use: ['@svgr/webpack'],
     });
-    config.experiments.topLevelAwait = true;
     return config;
   },
 });

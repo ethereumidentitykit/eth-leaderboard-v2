@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Fragment, useRef, useState, useEffect, LegacyRef } from 'react';
+import { Fragment, useRef, useState, useEffect } from 'react';
 
 import { default as CancelIcon } from '../assets/icons/CancelIcon.svg';
 import { default as ChevronIcon } from '../assets/icons/ChevronIcon.svg';
@@ -15,7 +15,7 @@ interface FiltersProps {
   setPage: (page: number) => void;
   searchInput: string;
   setSearchInput: (searchInput: string) => void;
-  filterDivRef: React.RefObject<HTMLDivElement>;
+  filterDivRef: React.RefObject<HTMLDivElement | null>;
   showFixed: boolean;
   initialQuery: React.MutableRefObject<{ q: string; page: number | null }>;
 }
@@ -33,10 +33,10 @@ export default function Filters({
   const [currentSearchInput, setCurrentSearchInput] = useState('');
   const [timeout, setTimeoutVar] = useState<any>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const searchRef = useRef() as LegacyRef<HTMLButtonElement>;
-  const searchRefFixed = useRef() as LegacyRef<HTMLButtonElement>;
-  const searchInputRef = useRef() as LegacyRef<HTMLInputElement>;
-  const searchInputRefFixed = useRef() as LegacyRef<HTMLInputElement>;
+  const searchRef = useRef<HTMLButtonElement>(null);
+  const searchRefFixed = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRefFixed = useRef<HTMLInputElement>(null);
   const { data: frensData, isValidating } = useFrens({
     searchInput,
     page,

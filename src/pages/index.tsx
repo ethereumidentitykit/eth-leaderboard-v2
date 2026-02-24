@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SWRConfig } from 'swr';
 import { useRouter } from 'next/router';
 import { useScrollPosition } from '@n8tb1t/use-scroll-position';
@@ -23,7 +23,7 @@ export default function Home({ frensMeta, fallback }: HomeProps) {
   const [searchInput, _setSearchInput] = useState('');
   const [page, _setPage] = useState(0);
   const [showFixed, setShowFixed] = useState(false);
-  const filterDivRef = useRef() as RefObject<HTMLDivElement>;
+  const filterDivRef = useRef<HTMLDivElement>(null);
 
   const changeRouter = (change: { [key: string]: string | number | null }) => {
     const query = {
