@@ -1,7 +1,8 @@
 import massive, { Database } from 'massive';
 
-let db: Database;
-let initialized = false;
+const globalForDb = globalThis as unknown as { __db?: Database; __dbInit?: boolean };
+let db: Database = globalForDb.__db as Database;
+let initialized = globalForDb.__dbInit || false;
 
 const CURRENT_VIEW_VERSION = 3;
 
@@ -127,5 +128,7 @@ export default async function getDb() {
   const instance = await massive(process.env.DATABASE_URL as string);
   await ensureSchema(instance);
   db = instance;
+  globalForDb.__db = instance;
+  globalForDb.__dbInit = initialized;
   return db;
 }
