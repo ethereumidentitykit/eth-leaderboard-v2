@@ -1,10 +1,15 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getIronSession } from 'iron-session';
+import { createPublicClient, http } from 'viem';
+import { mainnet } from 'viem/chains';
 import { SiweSessionData, sessionOptions } from '../../lib/siwe';
 import { trackedLookupByUsername, profileToDbRow, profileHasEth } from '../../lib/xapi';
 import getDb from '../../db';
 
 const MAX_PER_DAY = 5;
+const HANDLE_CACHE_HOURS = 1;
+
+const publicClient = createPublicClient({ chain: mainnet, transport: http() });
 
 export default async function handler(
   req: NextApiRequest,
@@ -27,52 +32,94 @@ export default async function handler(
     return res.status(400).json({ error: 'Invalid Twitter handle' });
   }
 
+  // ETH balance check — wallet must hold non-zero ETH
+  const balance = await publicClient.getBalance({ address: session.address });
+  if (balance === 0n) {
+    return res.status(403).json({
+      error: 'Your wallet must hold ETH to submit profiles',
+    });
+  }
+
   const db = await getDb();
   const wallet = session.address.toLowerCase();
 
-  const todayCount = await db.query(
-    `SELECT count(*)::int AS cnt FROM submissions WHERE wallet_address = $1 AND created_at > NOW() - INTERVAL '24 hours'`,
-    [wallet]
+  // Atomic rate limit — prevents TOCTOU race condition
+  const inserted = await db.query(
+    `INSERT INTO submissions (wallet_address, handle_submitted, result)
+     SELECT $1, $2, 'pending'
+     WHERE (
+       SELECT count(*) FROM submissions
+       WHERE wallet_address = $1
+         AND created_at > NOW() - INTERVAL '24 hours'
+     ) < $3
+     RETURNING id`,
+    [wallet, cleanHandle, MAX_PER_DAY]
   );
-  const used = todayCount[0].cnt;
-  if (used >= MAX_PER_DAY) {
+
+  if (inserted.length === 0) {
     return res.status(429).json({
       error: `Rate limit reached (${MAX_PER_DAY} per day)`,
       remaining: 0,
     });
   }
 
+  const submissionId = inserted[0].id;
+  const updateResult = async (result: string) => {
+    await db.query('UPDATE submissions SET result = $1 WHERE id = $2', [result, submissionId]);
+  };
+
+  const remaining = await db.query(
+    `SELECT $1::int - count(*)::int AS remaining FROM submissions
+     WHERE wallet_address = $2 AND created_at > NOW() - INTERVAL '24 hours'`,
+    [MAX_PER_DAY, wallet]
+  );
+  const rem = Math.max(0, remaining[0].remaining);
+
+  // Already on the leaderboard?
   const existing = await db.query(
     `SELECT id, handle, eth_current FROM "Profile" WHERE lower(handle) = $1`,
     [cleanHandle]
   );
   if (existing.length > 0 && existing[0].eth_current) {
-    await db.query(
-      `INSERT INTO submissions (wallet_address, handle_submitted, result) VALUES ($1, $2, $3)`,
-      [wallet, cleanHandle, 'already_exists']
-    );
+    await updateResult('already_exists');
     return res.json({
       status: 'already_exists',
       message: `@${cleanHandle} is already on the leaderboard`,
-      remaining: MAX_PER_DAY - used - 1,
+      remaining: rem,
     });
+  }
+
+  // Check recent submissions cache — skip X API if same handle was looked up recently
+  const cached = await db.query(
+    `SELECT result FROM submissions
+     WHERE handle_submitted = $1
+       AND result IN ('not_found', 'no_eth')
+       AND created_at > NOW() - INTERVAL '${HANDLE_CACHE_HOURS} hours'
+     ORDER BY created_at DESC LIMIT 1`,
+    [cleanHandle]
+  );
+  if (cached.length > 0) {
+    const cachedResult = cached[0].result;
+    await updateResult(cachedResult);
+    const msg = cachedResult === 'not_found'
+      ? `@${cleanHandle} not found on Twitter/X`
+      : `@${cleanHandle} doesn't have .eth in their profile`;
+    return res.json({ status: cachedResult, message: msg, remaining: rem });
   }
 
   const result = await trackedLookupByUsername(db, cleanHandle);
 
   if (result.budgetBlocked) {
+    await updateResult('budget_blocked');
     return res.status(503).json({ error: 'Service temporarily unavailable' });
   }
 
   if (result.status !== 200 || !result.data) {
-    await db.query(
-      `INSERT INTO submissions (wallet_address, handle_submitted, result) VALUES ($1, $2, $3)`,
-      [wallet, cleanHandle, 'not_found']
-    );
+    await updateResult('not_found');
     return res.json({
       status: 'not_found',
       message: `@${cleanHandle} not found on Twitter/X`,
-      remaining: MAX_PER_DAY - used - 1,
+      remaining: rem,
     });
   }
 
@@ -80,14 +127,11 @@ export default async function handler(
   const hasEth = profileHasEth(profile);
 
   if (!hasEth) {
-    await db.query(
-      `INSERT INTO submissions (wallet_address, handle_submitted, result) VALUES ($1, $2, $3)`,
-      [wallet, cleanHandle, 'no_eth']
-    );
+    await updateResult('no_eth');
     return res.json({
       status: 'no_eth',
       message: `@${cleanHandle} doesn't have .eth in their profile`,
-      remaining: MAX_PER_DAY - used - 1,
+      remaining: rem,
     });
   }
 
@@ -102,10 +146,7 @@ export default async function handler(
     [row.id, row.name, row.handle, row.description, row.location, row.followers, row.verified, row.avatar]
   );
 
-  await db.query(
-    `INSERT INTO submissions (wallet_address, handle_submitted, result) VALUES ($1, $2, $3)`,
-    [wallet, cleanHandle, 'added']
-  );
+  await updateResult('added');
 
   try {
     await db.query('REFRESH MATERIALIZED VIEW CONCURRENTLY eth');
@@ -118,6 +159,6 @@ export default async function handler(
     message: `@${cleanHandle} added to the leaderboard!`,
     name: row.name,
     followers: row.followers,
-    remaining: MAX_PER_DAY - used - 1,
+    remaining: rem,
   });
 }

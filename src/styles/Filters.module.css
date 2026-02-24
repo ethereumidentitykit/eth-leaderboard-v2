@@ -5,6 +5,7 @@
   margin-top: 2rem;
   flex-direction: row;
   justify-content: space-between;
+  position: relative;
 }
 
 .filtersCol {
@@ -139,7 +140,10 @@
 /* Submit handle (inline with search) */
 
 .submitWrapper {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .submitPill {
@@ -209,6 +213,10 @@
 }
 
 .submitSignIn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   background-color: var(--background-accent);
   border: 1px solid var(--color-outline);
   border-radius: 40px;
@@ -246,6 +254,14 @@
 
 .submitResultSuccess {
   color: #4da649;
+}
+
+.submitResultInfo {
+  color: #7298f8;
+}
+
+.submitResultWarn {
+  color: #c9a227;
 }
 
 .submitResultError {

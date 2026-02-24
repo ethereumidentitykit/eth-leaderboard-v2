@@ -143,7 +143,6 @@ export default function Filters({
                 <CancelIcon />
               </button>
             </div>
-            <div className={filtersStyles.spacer}></div>
             <SubmitHandle />
             <div className={filtersStyles.spacer}></div>
             <AnimatePresence>

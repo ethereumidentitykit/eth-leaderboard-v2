@@ -44,12 +44,16 @@ export default function SubmitHandle() {
         body: JSON.stringify({ handle: handle.trim() }),
       });
       const data = await res.json();
-      setResult(data);
-      if (data.status === 'added') setHandle('');
-      setTimeout(() => setResult(null), 5000);
+      if (!res.ok) {
+        setResult({ status: 'error', message: data.error || 'Something went wrong' });
+      } else {
+        setResult(data);
+        if (data.status === 'added') setHandle('');
+      }
+      setTimeout(() => setResult(null), 6000);
     } catch {
-      setResult({ status: 'error', message: 'Something went wrong' });
-      setTimeout(() => setResult(null), 5000);
+      setResult({ status: 'error', message: 'Network error — try again' });
+      setTimeout(() => setResult(null), 6000);
     }
     setLoading(false);
   };
@@ -81,9 +85,11 @@ export default function SubmitHandle() {
           className={`${filtersStyles.submitResult} ${
             result.status === 'added'
               ? filtersStyles.submitResultSuccess
+              : result.status === 'already_exists'
+              ? filtersStyles.submitResultInfo
               : result.status === 'error'
               ? filtersStyles.submitResultError
-              : ''
+              : filtersStyles.submitResultWarn
           }`}
         >
           {result.message}
