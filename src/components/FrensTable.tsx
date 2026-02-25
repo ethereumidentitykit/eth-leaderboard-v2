@@ -100,7 +100,7 @@ const FrensTablePage = ({
           </thead>
           <tbody>
             {frens.map((fren, inx) => (
-              <tr key={fren.id} data-verified={fren.verified} className={fren.eth_source !== 'name' ? frensTableStyles.rowLight : ''}>
+              <tr key={fren.id} data-verified={fren.verified}>
                 <td>{fren.ranking?.toLocaleString('en')}</td>
                 <td>
                   {fren.ens && !fren.ens.match(/^[a-z0-9.-]+(.eth)/g) ? (

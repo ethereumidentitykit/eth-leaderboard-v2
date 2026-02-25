@@ -164,10 +164,6 @@
   margin-left: 10px;
 }
 
-.profiles tr.rowLight > td {
-  font-weight: 100;
-  opacity: 0.6;
-}
 
 .pill {
   display: inline-block;
