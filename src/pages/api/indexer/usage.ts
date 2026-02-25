@@ -21,6 +21,8 @@ export default async function handler(
     getRecentUsage(db, 20),
   ]);
 
+  console.log(`[usage] Queried | today=$${todaySpend.toFixed(2)}/$${budget.dailyBudget.toFixed(2)} | month=$${monthSpend.toFixed(2)}/$${budget.monthlyBudget.toFixed(2)}`);
+
   res.status(200).json({
     today: {
       spent: `$${todaySpend.toFixed(2)}`,

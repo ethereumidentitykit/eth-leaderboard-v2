@@ -97,6 +97,7 @@ export async function xGet<T = any>(
   }
 
   const authHeader = buildOAuthHeader('GET', baseUrl, queryParams);
+  const startTime = Date.now();
   const res = await fetch(url.toString(), {
     headers: { Authorization: authHeader },
   });
@@ -104,14 +105,30 @@ export async function xGet<T = any>(
   const body = await res.json();
   const remaining = res.headers.get('x-rate-limit-remaining');
   const reset = res.headers.get('x-rate-limit-reset');
+  const elapsed = Date.now() - startTime;
+
+  const rateLimitRemaining = remaining ? parseInt(remaining) : null;
+  const rateLimitReset = reset ? new Date(parseInt(reset) * 1000) : null;
+
+  if (res.status !== 200) {
+    console.error(`[xapi] ${endpoint} | ${res.status} | ${elapsed}ms | errors: ${JSON.stringify(body.errors || body)}`);
+  } else {
+    const rlInfo = rateLimitRemaining !== null ? ` | rateLimit=${rateLimitRemaining}` : '';
+    console.log(`[xapi] ${endpoint} | ${res.status} | ${elapsed}ms${rlInfo}`);
+  }
+
+  if (rateLimitRemaining !== null && rateLimitRemaining <= 5) {
+    const resetStr = rateLimitReset ? rateLimitReset.toISOString() : 'unknown';
+    console.warn(`[xapi] LOW RATE LIMIT: ${rateLimitRemaining} remaining | resets at ${resetStr}`);
+  }
 
   return {
     status: res.status,
     data: body.data ?? null,
     errors: body.errors,
     meta: body.meta,
-    rateLimitRemaining: remaining ? parseInt(remaining) : null,
-    rateLimitReset: reset ? new Date(parseInt(reset) * 1000) : null,
+    rateLimitRemaining,
+    rateLimitReset,
   };
 }
 
@@ -222,6 +239,7 @@ export async function trackedLookupByIds(
   const budget = await checkBudget(db, proposedCost);
 
   if (!budget.allowed) {
+    console.warn(`[xapi] Budget blocked batch lookup (${ids.length} ids): ${budget.reason}`);
     return {
       status: 429,
       data: null as any,
@@ -253,6 +271,7 @@ export async function trackedLookupByUsername(
   const budget = await checkBudget(db, proposedCost);
 
   if (!budget.allowed) {
+    console.warn(`[xapi] Budget blocked username lookup @${username}: ${budget.reason}`);
     return {
       status: 429,
       data: null as any,

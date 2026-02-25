@@ -23,6 +23,7 @@ export async function logUsage(
      VALUES ($1, $2, $3, $4)`,
     [endpoint, resourceCount, cost, metadata ? JSON.stringify(metadata) : null]
   );
+  console.log(`[spending] Logged: ${endpoint} | ${resourceCount} resources | $${cost.toFixed(4)}`);
 }
 
 export async function getSpendToday(db: Database): Promise<number> {
@@ -68,9 +69,11 @@ export async function checkBudget(
   ]);
 
   if (todaySpend + proposedCost > budget.dailyBudget) {
+    const reason = `Daily budget exceeded: $${todaySpend.toFixed(2)} spent + $${proposedCost.toFixed(2)} proposed > $${budget.dailyBudget.toFixed(2)} limit`;
+    console.warn(`[spending] BLOCKED: ${reason}`);
     return {
       allowed: false,
-      reason: `Daily budget exceeded: $${todaySpend.toFixed(2)} spent today + $${proposedCost.toFixed(2)} proposed > $${budget.dailyBudget.toFixed(2)} limit`,
+      reason,
       todaySpend,
       monthSpend,
       ...budget,
@@ -78,9 +81,11 @@ export async function checkBudget(
   }
 
   if (monthSpend + proposedCost > budget.monthlyBudget) {
+    const reason = `Monthly budget exceeded: $${monthSpend.toFixed(2)} spent + $${proposedCost.toFixed(2)} proposed > $${budget.monthlyBudget.toFixed(2)} limit`;
+    console.warn(`[spending] BLOCKED: ${reason}`);
     return {
       allowed: false,
-      reason: `Monthly budget exceeded: $${monthSpend.toFixed(2)} spent this month + $${proposedCost.toFixed(2)} proposed > $${budget.monthlyBudget.toFixed(2)} limit`,
+      reason,
       todaySpend,
       monthSpend,
       ...budget,

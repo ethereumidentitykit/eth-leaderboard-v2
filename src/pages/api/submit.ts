@@ -23,6 +23,8 @@ export default async function handler(
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+  try {
+
   const session = await getIronSession<SiweSessionData>(req, res, sessionOptions);
   if (!session.isLoggedIn || !session.address) {
     console.log('[submit] Rejected: not authenticated');
@@ -205,4 +207,11 @@ export default async function handler(
     position,
     remaining: rem,
   });
+
+  } catch (err: any) {
+    console.error(`[submit] Unhandled error: ${err.message}`, err.stack);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: 'Something went wrong — try again' });
+    }
+  }
 }
