@@ -35,6 +35,7 @@ export default async function handler(
     });
 
     if (!isValid) {
+      console.log(`[siwe/verify] Invalid signature for ${parsed.address}`);
       return res.status(400).json({ ok: false, error: 'Invalid signature' });
     }
 
@@ -46,9 +47,10 @@ export default async function handler(
     session.nonce = undefined;
     await session.save();
 
+    console.log(`[siwe/verify] Signed in: ${parsed.address} (chain ${parsed.chainId})`);
     res.json({ ok: true, address: parsed.address, chainId: parsed.chainId, signedInAt });
   } catch (error) {
-    console.error('SIWE verify error:', error);
+    console.error('[siwe/verify] Error:', error);
     res.status(500).json({ ok: false, error: 'Verification failed' });
   }
 }

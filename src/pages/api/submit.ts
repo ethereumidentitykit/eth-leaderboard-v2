@@ -19,31 +19,37 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  const startTime = Date.now();
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const session = await getIronSession<SiweSessionData>(req, res, sessionOptions);
   if (!session.isLoggedIn || !session.address) {
+    console.log('[submit] Rejected: not authenticated');
     return res.status(401).json({ error: 'Sign in with Ethereum first' });
   }
 
   const { handle } = req.body;
   if (!handle || typeof handle !== 'string') {
+    console.log(`[submit] Rejected: missing handle | wallet=${session.address}`);
     return res.status(400).json({ error: 'Missing handle' });
   }
 
   const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
   if (!cleanHandle || !/^[a-z0-9_]{1,15}$/i.test(cleanHandle)) {
+    console.log(`[submit] Rejected: invalid handle "${handle}" | wallet=${session.address}`);
     return res.status(400).json({ error: 'Invalid Twitter handle' });
   }
 
   const db = await getDb();
   const wallet = session.address.toLowerCase();
   const isAdmin = ADMIN_WALLETS.has(wallet);
+  const tag = `[submit] @${cleanHandle} | wallet=${wallet.slice(0, 10)}…${isAdmin ? ' (admin)' : ''}`;
 
   if (!isAdmin) {
-    // ETH balance check — wallet must hold non-zero ETH
     const balance = await publicClient.getBalance({ address: session.address });
     if (balance === 0n) {
+      console.log(`${tag} | rejected: zero ETH balance`);
       return res.status(403).json({
         error: 'Your wallet must hold ETH to submit profiles',
       });
@@ -64,6 +70,7 @@ export default async function handler(
   );
 
   if (inserted.length === 0) {
+    console.log(`${tag} | rejected: rate limit (${MAX_PER_DAY}/day)`);
     return res.status(429).json({
       error: `Rate limit reached (${MAX_PER_DAY} per day)`,
       remaining: 0,
@@ -93,11 +100,16 @@ export default async function handler(
   );
   if (existing.length > 0 && existing[0].eth_current && !isStale) {
     await updateResult('already_exists');
+    console.log(`${tag} | already_exists | remaining=${rem} | ${Date.now() - startTime}ms`);
     return res.json({
       status: 'already_exists',
       message: `@${cleanHandle} is already on the leaderboard`,
       remaining: rem,
     });
+  }
+
+  if (isStale) {
+    console.log(`${tag} | re-checking stale profile (last updated: ${existing[0]?.updated || 'never'})`);
   }
 
   // Check recent submissions cache — skip X API if same handle was looked up recently
@@ -115,18 +127,22 @@ export default async function handler(
     const msg = cachedResult === 'not_found'
       ? `@${cleanHandle} not found on Twitter/X`
       : `@${cleanHandle} doesn't have .eth in their profile`;
+    console.log(`${tag} | ${cachedResult} (cached) | remaining=${rem} | ${Date.now() - startTime}ms`);
     return res.json({ status: cachedResult, message: msg, remaining: rem });
   }
 
+  console.log(`${tag} | calling X API...`);
   const result = await trackedLookupByUsername(db, cleanHandle);
 
   if (result.budgetBlocked) {
     await updateResult('budget_blocked');
+    console.error(`${tag} | budget_blocked: ${result.budgetReason} | ${Date.now() - startTime}ms`);
     return res.status(503).json({ error: 'Service temporarily unavailable' });
   }
 
   if (result.status !== 200 || !result.data) {
     await updateResult('not_found');
+    console.log(`${tag} | not_found (X API ${result.status}) | remaining=${rem} | ${Date.now() - startTime}ms`);
     return res.json({
       status: 'not_found',
       message: `@${cleanHandle} not found on Twitter/X`,
@@ -139,6 +155,7 @@ export default async function handler(
 
   if (!hasEth) {
     await updateResult('no_eth');
+    console.log(`${tag} | no_eth (name: "${profile.name}") | remaining=${rem} | ${Date.now() - startTime}ms`);
     return res.json({
       status: 'no_eth',
       message: `@${cleanHandle} doesn't have .eth in their profile`,
@@ -175,6 +192,8 @@ export default async function handler(
   } catch {}
 
   const inTop1k = position !== null && position <= 1000;
+
+  console.log(`${tag} | ${inTop1k ? 'added' : 'added_outside'} | rank=${position ?? '?'} | followers=${row.followers} | remaining=${rem} | ${Date.now() - startTime}ms`);
 
   return res.json({
     status: inTop1k ? 'added' : 'added_outside',

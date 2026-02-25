@@ -24,9 +24,11 @@ export default async function handler(
     return;
   }
 
+  console.log(`[add] Looking up @${username}...`);
   const result = await lookupUserByUsername(username);
 
   if (result.status !== 200 || !result.data) {
+    console.log(`[add] @${username} not found (X API ${result.status})`);
     res.status(404).json({
       error: `User @${username} not found`,
       details: result.errors,
@@ -37,6 +39,7 @@ export default async function handler(
   const profile = result.data;
 
   if (!profileHasEth(profile)) {
+    console.log(`[add] @${username} rejected: no .eth (name: "${profile.name}")`);
     res.status(400).json({
       error: `@${username} does not have .eth in their display name ("${profile.name}")`,
     });

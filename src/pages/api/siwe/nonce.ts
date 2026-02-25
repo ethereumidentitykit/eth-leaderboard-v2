@@ -15,9 +15,10 @@ export default async function handler(
     session.nonce = nonce;
     session.isLoggedIn = false;
     await session.save();
+    console.log('[siwe/nonce] Generated nonce');
     res.json({ nonce });
   } catch (error) {
-    console.error('Nonce error:', error);
+    console.error('[siwe/nonce] Error:', error);
     res.status(500).json({ error: 'Failed to generate nonce' });
   }
 }

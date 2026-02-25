@@ -21,6 +21,7 @@ export default async function handler(
   }
 
   if (req.method === 'DELETE') {
+    console.log(`[siwe/session] Signed out: ${session.address || 'unknown'}`);
     session.destroy();
     return res.json({ ok: true });
   }

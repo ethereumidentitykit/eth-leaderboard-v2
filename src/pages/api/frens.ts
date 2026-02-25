@@ -31,7 +31,6 @@ export default async function handler(
   const query = safeParse.data;
 
   const startTime = Date.now();
-  console.log('FETCHING DATA FROM API', query);
   let { q, count: _count, skip: _skip, verified, location } = query;
   let count = Number(_count);
   let skip = Number(_skip);
@@ -46,8 +45,15 @@ export default async function handler(
   }
 
   const data = await fetchInitialData({ q, count, skip, verified, location });
-  const endTime = Date.now();
-  const diff = endTime - startTime;
+  const diff = Date.now() - startTime;
+
+  const parts = [`[frens] ${data.count} results`];
+  if (q) parts.push(`q="${q}"`);
+  if (location) parts.push(`location=${location}`);
+  if (skip) parts.push(`skip=${skip}`);
+  parts.push(`${diff}ms`);
+  console.log(parts.join(' | '));
+
   res.status(200);
   res.json({ ...data, response_time: diff });
 }

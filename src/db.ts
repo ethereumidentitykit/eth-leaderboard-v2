@@ -10,6 +10,7 @@ const CURRENT_VIEW_VERSION = 7;
 
 async function ensureSchema(instance: Database) {
   if (globalForDb.__dbInit) return;
+  console.log('[db] Ensuring schema...');
 
   await instance.query(`
     CREATE TABLE IF NOT EXISTS "Profile" (
@@ -74,6 +75,7 @@ async function ensureSchema(instance: Database) {
   await ensureEthView(instance);
 
   globalForDb.__dbInit = true;
+  console.log('[db] Schema ready');
 
   await instance.reload();
 }
@@ -84,8 +86,12 @@ async function ensureEthView(instance: Database) {
   );
   const currentVersion = versionRow.length > 0 ? parseInt(versionRow[0].value) : 0;
 
-  if (currentVersion >= CURRENT_VIEW_VERSION) return;
+  if (currentVersion >= CURRENT_VIEW_VERSION) {
+    console.log(`[db] eth view up to date (v${currentVersion})`);
+    return;
+  }
 
+  console.log(`[db] Upgrading eth view v${currentVersion} → v${CURRENT_VIEW_VERSION}`);
   await instance.query(`DROP MATERIALIZED VIEW IF EXISTS eth`);
 
   await instance.query(`
@@ -149,7 +155,9 @@ export default async function getDb(): Promise<Database> {
   if (globalForDb.__dbPromise) return globalForDb.__dbPromise;
 
   globalForDb.__dbPromise = (async () => {
+    console.log('[db] Connecting to database...');
     const instance = await massive(process.env.DATABASE_URL as string);
+    console.log('[db] Connected');
     await ensureSchema(instance);
     globalForDb.__db = instance;
     return instance;
