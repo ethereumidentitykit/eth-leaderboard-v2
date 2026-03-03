@@ -35,6 +35,8 @@ export async function buildApp() {
   // pgboss (for enqueuing jobs only — workers process them)
   const boss = new PgBoss({ connectionString: process.env.DATABASE_URL! });
   await boss.start();
+  await boss.createQueue('refresh-profiles');
+  await boss.createQueue('discover-profiles');
   app.decorate('boss', boss);
 
   // CORS

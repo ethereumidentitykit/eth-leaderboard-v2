@@ -19,6 +19,13 @@ async function start() {
   await boss.start();
   console.log('[workers] pgboss started');
 
+  // Create queues (required in pgboss v10)
+  const queues = ['refresh-profiles', 'discover-profiles', 'cleanup', 'record-eth-count', 'refresh-view'];
+  for (const name of queues) {
+    await boss.createQueue(name);
+  }
+  console.log('[workers] Queues created');
+
   // Register job handlers
   await boss.work('refresh-profiles', async ([job]) => {
     console.log('[workers] Starting refresh-profiles job');
