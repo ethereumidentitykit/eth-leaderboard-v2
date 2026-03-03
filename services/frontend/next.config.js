@@ -1,6 +1,7 @@
 const { withPlausibleProxy } = require('next-plausible');
 
 module.exports = withPlausibleProxy()({
+  transpilePackages: ['@eth-leaderboard/shared', '@rainbow-me/rainbowkit'],
   images: {
     remotePatterns: [
       { hostname: 'metadata.ens.domains' },

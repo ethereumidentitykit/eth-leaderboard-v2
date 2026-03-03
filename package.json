@@ -2,6 +2,7 @@
   "name": "eth-leaderboard-monorepo",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "npm@9.6.4",
   "workspaces": [
     "packages/*",
     "services/*"
