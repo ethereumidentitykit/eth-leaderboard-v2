@@ -1,17 +1,14 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
-import { Client } from 'pg';
+import 'dotenv/config';
+import { Pool } from 'pg';
+import { lookupUsersByIds } from '@eth-leaderboard/xapi';
 
 async function main() {
-  const { lookupUsersByIds } = await import('../src/lib/xapi');
-  const client = new Client(process.env.DATABASE_URL);
-  await client.connect();
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-  const { rows } = await client.query(
+  const { rows } = await pool.query(
     `SELECT id, name, handle, followers FROM eth ORDER BY followers DESC LIMIT 100`
   );
-  await client.end();
+  await pool.end();
 
   console.log(`Fetched ${rows.length} profiles from local DB`);
   console.log(`Calling X API for ${rows.length} IDs ($1.00)...\n`);

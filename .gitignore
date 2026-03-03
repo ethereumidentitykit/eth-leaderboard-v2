@@ -1,17 +1,16 @@
 # dependencies
-/node_modules
-/.pnp
-.pnp.js
+node_modules
 
 # testing
 /coverage
 
 # next.js
-/.next/
+.next/
 /out/
 
 # production
 /build
+dist/
 
 # misc
 .DS_Store
@@ -36,3 +35,6 @@ test-api/results/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# turbo
+.turbo

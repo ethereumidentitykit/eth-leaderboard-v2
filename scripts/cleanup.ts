@@ -2,16 +2,14 @@
  * Database cleanup script — removes junk data from the Profile table.
  *
  * Usage:
- *   npx ts-node scripts/cleanup.ts              # dry run (default)
- *   npx ts-node scripts/cleanup.ts --execute     # actually delete
+ *   npx tsx scripts/cleanup.ts              # dry run (default)
+ *   npx tsx scripts/cleanup.ts --execute     # actually delete
  *
  * Requires DATABASE_URL in .env
  */
 
-import dotenv from 'dotenv';
-dotenv.config();
-
-import getDb from '../src/db';
+import 'dotenv/config';
+import { getPool, ensureSchema, refreshEthView } from '@eth-leaderboard/database';
 
 const isDryRun = !process.argv.includes('--execute');
 
@@ -49,15 +47,16 @@ async function main() {
   console.log(`\n=== ETH Leaderboard Database Cleanup ===`);
   console.log(`Mode: ${isDryRun ? 'DRY RUN (pass --execute to delete)' : 'EXECUTE'}\n`);
 
-  const db = await getDb();
+  const pool = getPool();
+  await ensureSchema(pool);
 
-  const before = await db.query(`SELECT count(*) AS cnt FROM "Profile"`);
+  const { rows: before } = await pool.query(`SELECT count(*) AS cnt FROM "Profile"`);
   console.log(`Profiles before: ${parseInt(before[0].cnt).toLocaleString()}\n`);
 
   let totalDeleted = 0;
 
   for (const step of steps) {
-    const countResult = await db.query(step.countQuery);
+    const { rows: countResult } = await pool.query(step.countQuery);
     const count = parseInt(countResult[0].cnt);
 
     console.log(`Step: ${step.name}`);
@@ -74,24 +73,19 @@ async function main() {
       console.log(`  (pass --execute to actually delete)\n`);
       totalDeleted += count;
     } else {
-      const result = await db.query(step.deleteQuery);
-      const deleted = result.length !== undefined ? count : 0;
-      totalDeleted += deleted;
-      console.log(`  Deleted: ${deleted.toLocaleString()} rows\n`);
+      await pool.query(step.deleteQuery);
+      totalDeleted += count;
+      console.log(`  Deleted: ${count.toLocaleString()} rows\n`);
     }
   }
 
   if (!isDryRun && totalDeleted > 0) {
     console.log('Refreshing materialized view...');
-    try {
-      await db.query('REFRESH MATERIALIZED VIEW eth');
-      console.log('Done.\n');
-    } catch (err: any) {
-      console.error(`Could not refresh view: ${err.message}\n`);
-    }
+    await refreshEthView(pool);
+    console.log('Done.\n');
   }
 
-  const after = await db.query(`SELECT count(*) AS cnt FROM "Profile"`);
+  const { rows: after } = await pool.query(`SELECT count(*) AS cnt FROM "Profile"`);
   const afterCount = parseInt(after[0].cnt);
 
   console.log(`=== Summary ===`);
@@ -104,6 +98,7 @@ async function main() {
     console.log(`Profiles after:  ${afterCount.toLocaleString()}`);
   }
 
+  await pool.end();
   process.exit(0);
 }
 

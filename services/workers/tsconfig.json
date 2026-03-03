@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@eth-leaderboard/shared": ["../../packages/shared/src/index.ts"],
+      "@eth-leaderboard/xapi": ["../../packages/xapi/src/index.ts"],
+      "@eth-leaderboard/database": ["../database/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}

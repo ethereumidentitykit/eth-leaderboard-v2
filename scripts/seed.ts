@@ -2,8 +2,8 @@
  * Seed script — resolves ENS names to Twitter handles, looks up X profiles, inserts into DB.
  *
  * Usage:
- *   npx ts-node --esm scripts/seed.ts [path-to-seed-list.json]
- *   npx ts-node --esm scripts/seed.ts scripts/seed-list.json
+ *   npx tsx scripts/seed.ts [path-to-seed-list.json]
+ *   npx tsx scripts/seed.ts scripts/seed-list.json
  *
  * The JSON file should be an array of ENS names:
  *   ["vitalik.eth", "brantly.eth", ...]
@@ -15,8 +15,9 @@
  *   4. Refresh the materialized view
  */
 
-import { xGet, profileToDbRow, profileHasEth, XUserProfile } from '../src/lib/xapi';
-import getDb from '../src/db';
+import 'dotenv/config';
+import { xGet, profileToDbRow, profileHasEth, XUserProfile } from '@eth-leaderboard/xapi';
+import { getPool, ensureSchema, refreshEthView } from '@eth-leaderboard/database';
 import fs from 'fs';
 import path from 'path';
 
@@ -98,7 +99,8 @@ async function main() {
     `Estimated X API cost: $${(handles.length * 0.01).toFixed(2)}\n`
   );
 
-  const db = await getDb();
+  const pool = getPool();
+  await ensureSchema(pool);
   let inserted = 0;
   let skippedNoEth = 0;
   let notFound = 0;
@@ -136,7 +138,7 @@ async function main() {
 
       const row = profileToDbRow(profile);
       try {
-        await db.query(
+        await pool.query(
           `INSERT INTO "Profile" (id, name, handle, description, location, followers, verified, avatar, updated)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            ON CONFLICT (id) DO UPDATE SET
@@ -188,13 +190,7 @@ async function main() {
 
   // Step 3: Refresh materialized view
   console.log('Step 3: Refreshing materialized view...');
-  try {
-    await db.query('REFRESH MATERIALIZED VIEW eth');
-    console.log('✓ Materialized view refreshed.\n');
-  } catch (err: any) {
-    console.log(`✗ Could not refresh view: ${err.message}`);
-    console.log('  Run manually: REFRESH MATERIALIZED VIEW CONCURRENTLY eth;\n');
-  }
+  await refreshEthView(pool);
 
   // Summary
   console.log('=== Summary ===');
@@ -206,6 +202,7 @@ async function main() {
   console.log(`Errors:               ${errors}`);
   console.log(`Est. X API cost:      $${(handles.length * 0.01).toFixed(2)}`);
 
+  await pool.end();
   process.exit(0);
 }
 
